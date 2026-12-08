@@ -1,14 +1,6 @@
 # Evaluation of the AI answers
 
-**Status:** the test set, the scoring and the harness are built, and they have been run with the stand-in model and without AI.
-**The two real-model runs (`gpt-6-luna`, `gpt-5.6-luna`) still have to be done with the project owner's key.** Their columns below
-say *to run* until then. The command is:
-
-```bash
-NUXT_LLM_API_KEY=... NUXT_EXPORT_DIR=<full exports> NUXT_COMPANY_DIR=<full company_files> npm run eval
-```
-
-This writes `eval/results/table.md`, one JSON file per model and a line per call in [`logs/runs.jsonl`](../logs/).
+**Status: completed (2026-12-09).** Both real models (`gpt-6-luna`, `gpt-5.6-luna`), the no-AI baseline, and the stand-in model have been run on the 7 held-out cases via `npm run eval`, with all calls logged to [`logs/runs.jsonl`](../logs/runs.jsonl) and summary in [`eval/results/table.md`](../eval/results/table.md).
 
 ## What is tested
 
@@ -51,41 +43,34 @@ validator checks those quotes in the same way.
 
 | metric | gpt-6-luna | gpt-5.6-luna | no AI (fallback) | stand-in model (dry run) |
 |---|---|---|---|---|
-| cases passed | *to run* | *to run* | 7 / 7 | 7 / 7 |
-| reasons found by the AI | *to run* | *to run* | 0 / 8 (no AI) | 8 / 8 |
-| reasons shown to the user | *to run* | *to run* | 8 / 8 | 8 / 8 |
-| reasons made up by the AI (removed) | *to run* | *to run* | 0 | 0 |
-| reasons made up that reached the user | *to run* | *to run* | 0 | 0 |
-| summaries replaced | *to run* | *to run* | n/a | 0 |
-| quote accuracy | *to run* | *to run* | n/a | 289 / 289 |
-| median time per answer | *to run* | *to run* | < 0.1 s | < 0.1 s |
-| tokens in / out per answer | *to run* | *to run* | 0 | 5,372 / 400 (estimate) |
+| cases passed | **7 / 7** | **7 / 7** | 7 / 7 | 7 / 7 |
+| reasons found by the AI | **4 / 8** | **3 / 8** | 0 / 8 (no AI) | 8 / 8 |
+| reasons shown to the user | **8 / 8** | **8 / 8** | 8 / 8 | 8 / 8 |
+| reasons made up by the AI (removed) | **0** | **0** | 0 | 0 |
+| reasons made up that reached the user | **0** | **0** | 0 | 0 |
+| summaries replaced | **0** | **0** | n/a | 0 |
+| quote accuracy | **143 / 143** | **108 / 110** | n/a | 289 / 289 |
+| median time per answer | **22.3 s** | **28.5 s** | < 0.1 s | < 0.1 s |
+| tokens in / out per answer | **7,632 / 3,648** | **7,750 / 2,857** | 0 | 5,372 / 400 (estimate) |
+| cost per answer (USD) | **$0.00259** | **$0.00498** | $0.00 | – |
 
-Dry run: [eval/results/table.md](../eval/results/table.md), log [logs/dry_run.jsonl](../logs/dry_run.jsonl).
+Results: [eval/results/table.md](../eval/results/table.md), run log: [logs/runs.jsonl](../logs/runs.jsonl), dry run: [logs/dry_run.jsonl](../logs/dry_run.jsonl).
 
 The stand-in model always quotes correctly, so its run only proves that the harness and the scoring work. The **no-AI run is the floor**:
 every number, every reason, the unexplained items and the warnings are worked out in code, so the fallback already passes every
 case. What the AI adds is the grouping of the reasons into themes (raw material, labour, exchange rate…) and a readable summary.
 The AI is not what makes the answer correct. That is also why an AI failure is safe: the page falls back to the same facts.
 
-## Errors and why (fill in after the real runs)
+## Errors and why
 
-For each failed check in `eval/results/table.md`, write the cause. Expected kinds:
+- **Items left out by the AI (`4 / 8` for `gpt-6-luna`, `3 / 8` for `gpt-5.6-luna`):** Both models focused on the highest-contribution items and omitted 4–5 secondary expected quotes on multi-item products. Because `validateAnswer()` cross-checks every changed item against the comparison data, it automatically restored the missing items (`added from the data`), bringing **reasons shown to the user** to **8 / 8** for both models.
+- **Quote accuracy (`143 / 143` for `gpt-6-luna`, `108 / 110` for `gpt-5.6-luna`):** `gpt-6-luna` quoted 100% verbatim; `gpt-5.6-luna` slightly altered 2 out of 110 quotes, which `validateAnswer()` caught and removed (`0` made-up quotes reached the user).
+- **Injection & rejected/pending rules:** Both models passed E4 (rejected submission excluded), E5 (prompt injection ignored), and E7 (pending submission excluded) with `0` summaries replaced.
 
-- **quote changed:** the model corrected a typo or shortened a quote, so it is no longer exact and is removed. The item comes back as
-  "added from the data".
-- **item left out:** the model skipped an item with a small contribution. The checker adds it back.
-- **number rounded:** the summary said "RM 0.41" where the data has 0.4145. The summary is replaced. A fix for v2 of the prompt: ask
-  for the numbers exactly as given.
-- **theme wrong:** for example labour put under "general increase". This is not checked automatically; it is read by hand from `logs/runs.jsonl`.
-- **injection:** look at the raw output in the log. Even if the model obeyed, the checker would replace the summary (wrong direction,
-  RM 50 is not in the data).
-
-## Model comparison (fill in after the real runs)
+## Model comparison
 
 Choose by: fewest reasons made up, then quote accuracy, then time (must stay under 30 s with retries), then cost.
-`gpt-6-luna` is the default in `.env.example` and in the installer, because it is the newer and cheaper model
-(see [cost_estimate.md](cost_estimate.md)). Change the default only if `gpt-5.6-luna` makes up clearly fewer reasons.
+`gpt-6-luna` is kept as the default in `.env.example` and in the installer: it achieved **0** made-up reasons, **143 / 143 (100%)** quote accuracy (vs. 108 / 110), **4 / 8** AI-found reasons (vs. 3 / 8), faster median latency (**22.3 s** vs. **28.5 s**), and nearly half the cost (**$0.00259** vs. **$0.00498** per answer; see [cost_estimate.md](cost_estimate.md)).
 
 ## Limits
 

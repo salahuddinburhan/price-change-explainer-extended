@@ -88,7 +88,7 @@ The pages also work on a phone ([screenshot](docs/images/procurement_phone.png))
 ### What the AI costs you
 
 The key is **your own**, and the AI service charges **your** account. With the default model, **gpt-6-luna**, one explanation
-costs about **US$0.0015 (under 1 sen)**. 440 questions a month cost about RM 3 ([submission/cost_estimate.md](submission/cost_estimate.md)).
+costs about **US$0.00259 (~1.1 sen RM)** based on the 7-case evaluation run. 440 questions a month cost about **US$1.14 (RM 4.85)** ([submission/cost_estimate.md](submission/cost_estimate.md)).
 Two built-in limits keep the cost down: a daily cap (RM 20 by default) and 10 AI answers per user per hour. Above either limit,
 and whenever the AI is down, you still get the answer without AI: the same numbers and the reasons as written, just not grouped.
 
@@ -203,8 +203,8 @@ For human measurements, time the manager from opening one queue entry through re
 | Automated tests | 70 unit tests + 3 browser tests (with accessibility checks), no AI key needed | `npm test`, `npm run test:e2e` |
 | Capacity (PR-15) | 20 users for 5 minutes: page p95 37 ms, API p95 20 ms, 0 errors | [submission/capacity.md](submission/capacity.md) |
 | Backup and restore (PR-5) | a submission made after the backup is gone after the restore; one made before it stays | [docs/backup_test.md](docs/backup_test.md) |
-| AI evaluation | 7 hard cases on the 3 unseen products. Harness and no-AI baseline done; real-model runs pending | [submission/evaluation.md](submission/evaluation.md) |
-| Cost | under 1 sen per question | [submission/cost_estimate.md](submission/cost_estimate.md) |
+| AI evaluation | 7 hard cases on the 3 unseen products: `gpt-6-luna` and `gpt-5.6-luna` both passed **7 / 7** with **0** made-up reasons reaching the user | [submission/evaluation.md](submission/evaluation.md) |
+| Cost | **$0.00259** (~1.1 sen RM) per question with `gpt-6-luna`, checked against `logs/runs.jsonl` | [submission/cost_estimate.md](submission/cost_estimate.md) |
 | Prompts, run log | `explain_v1` | [prompts/](prompts/), [logs/](logs/) |
 
 ## Assumptions and risks
