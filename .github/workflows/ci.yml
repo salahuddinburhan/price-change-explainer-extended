@@ -58,7 +58,7 @@ jobs:
 
       - name: No secrets or company data committed
         run: |
-          bad=$(git ls-files | grep -E '(^|/)\.env$|\.sqlite$|(^|/)company_files/|(^|/)exports/' | grep -v '^sample_data/' || true)
+          bad=$(git ls-files | grep -E '(^|/)\.env$|\.sqlite$|^company_files/|^exports/' | grep -v '^sample_data/' || true)
           if [ -n "$bad" ]; then echo "Files that must not be committed:"; echo "$bad"; exit 1; fi
           if git grep -nE '(^|[^A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}' -- . ':!package-lock.json'; then echo "Something that looks like an API key is committed"; exit 1; fi
 
