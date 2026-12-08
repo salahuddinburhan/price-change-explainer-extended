@@ -1,0 +1,110 @@
+name: Release (Windows installer)
+
+# Tag a version (git tag v1.0.0 && git push --tags) to build the installer and attach it to the GitHub Release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Version
+        id: v
+        run: |
+          $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { (Get-Content package.json | ConvertFrom-Json).version + '-dev' }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      # npm ci on Windows installs the Windows builds of better-sqlite3 and @node-rs/argon2
+      - name: Install, test and build
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Stage the files (bundles node.exe, checks for secrets)
+        run: node installer/stage.mjs
+
+      - name: Smoke test the staged app
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP 'pce-stage'
+          $env:NUXT_APP_SECRET = -join ((1..64) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
+          $env:NUXT_APP_DATA_DIR = $data
+          $env:NUXT_EXPORT_DIR = "$PWD\installer\stage\sample_data\exports"
+          $env:NUXT_COMPANY_DIR = "$PWD\installer\stage\sample_data\company_files"
+          $env:NUXT_LLM_PROVIDER = 'fake'
+          $env:NUXT_DEMO_MODE = 'true'
+          $env:PORT = '3000'
+          $p = Start-Process -PassThru -NoNewWindow installer\stage\node\node.exe -ArgumentList 'installer\stage\app\.output\server\index.mjs'
+          $ok = $false
+          for ($i = 0; $i -lt 40 -and -not $ok; $i++) { Start-Sleep 1; try { $ok = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3000/api/health).StatusCode -eq 200 } catch {} }
+          if (-not $ok) { throw 'health check failed' }
+          $r = Invoke-RestMethod -Method Post -ContentType 'application/json' -Body '{"email":"procurement@demo.test","password":"Demo-Password-2026"}' http://127.0.0.1:3000/api/auth/login
+          if ($r.user.role -ne 'procurement') { throw 'sign-in failed' }
+          Stop-Process -Id $p.Id
+
+      - name: Build the installer (Inno Setup)
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=${{ steps.v.outputs.version }}" installer\pce.iss
+          if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
+
+      - name: Install silently and smoke test the installed app (first run through the launcher)
+        run: |
+          $exe = Get-ChildItem installer\Output\*.exe | Select-Object -First 1
+          $dir = 'C:\pce-install-test'
+          Start-Process -Wait $exe.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir"
+          if (-not (Test-Path "$dir\node\node.exe")) { throw 'install failed' }
+          # settings.json as the first-run setup would write it (sample data, no AI)
+          $data = Join-Path $env:RUNNER_TEMP 'pce-installed'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          $secret = -join ((1..64) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
+          @{ NUXT_APP_SECRET = $secret; NUXT_LLM_PROVIDER = 'none'; NUXT_EXPORT_DIR = "$dir\sample_data\exports"; NUXT_COMPANY_DIR = "$dir\sample_data\company_files"; NUXT_DEMO_MODE = 'true'; PCE_PORT = '3100' } | ConvertTo-Json | Set-Content "$data\settings.json"
+          $env:NUXT_APP_DATA_DIR = $data
+          $env:PCE_NO_BROWSER = '1'
+          $env:NUXT_ADMIN_EMAIL = 'ci.admin@example.test'
+          $env:NUXT_ADMIN_NAME = 'CI Admin'
+          $env:NUXT_ADMIN_PASSWORD = -join ((1..24) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
+          $p = Start-Process -PassThru -NoNewWindow "$dir\node\node.exe" -ArgumentList "$dir\launcher\launcher.mjs"
+          $ok = $false
+          for ($i = 0; $i -lt 60 -and -not $ok; $i++) { Start-Sleep 1; try { $ok = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3100/api/health).StatusCode -eq 200 } catch {} }
+          if (-not $ok) { Get-Content "$data\logs\*.log" -ErrorAction SilentlyContinue; throw 'installed app did not start' }
+          $body = @{ email = 'ci.admin@example.test'; password = $env:NUXT_ADMIN_PASSWORD } | ConvertTo-Json
+          $r = Invoke-RestMethod -Method Post -ContentType 'application/json' -Body $body http://127.0.0.1:3100/api/auth/login
+          if ($r.user.role -ne 'admin') { throw 'first administrator was not created' }
+          & "$dir\node\node.exe" "$dir\app\scripts\backup.mjs"
+          if ($LASTEXITCODE -ne 0) { throw 'backup failed' }
+          Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dir\*" } | Stop-Process
+
+      - name: No API key inside the installed files
+        run: |
+          $hits = Get-ChildItem -Recurse -File 'C:\pce-install-test' -Exclude *.exe,*.node,*.dll,*.png,*.woff2,*.xlsx | Select-String -Pattern '(^|[^A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}' -List
+          if ($hits) { $hits | ForEach-Object { $_.Path }; throw 'something that looks like an API key is in the installer' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: installer/Output/*.exe
+
+      - name: Attach to the GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: installer/Output/*.exe
+          generate_release_notes: true

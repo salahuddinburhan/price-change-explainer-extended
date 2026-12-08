@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests (sample data, fake AI, no network)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: End-to-end tests (Playwright, fake AI, demo accounts)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+      - name: Security audit (runtime dependencies)
+        run: npm audit --omit=dev
+
+      - name: No secrets or company data committed
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)\.env$|\.sqlite$|(^|/)company_files/|(^|/)exports/' | grep -v '^sample_data/' || true)
+          if [ -n "$bad" ]; then echo "Files that must not be committed:"; echo "$bad"; exit 1; fi
+          if git grep -nE '(^|[^A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}' -- . ':!package-lock.json'; then echo "Something that looks like an API key is committed"; exit 1; fi
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the production image
+        run: |
+          printf 'NUXT_APP_SECRET=%s\nNUXT_LLM_PROVIDER=fake\nNUXT_DEMO_MODE=true\n' "$(openssl rand -hex 32)" > .env
+          docker compose up -d --build
+      - name: Health check
+        run: |
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/health && exit 0; sleep 2; done
+          docker compose logs app; exit 1
+      - name: Backup inside the container
+        run: docker compose exec -T app node scripts/backup.mjs
+      - name: Stop
+        if: always()
+        run: docker compose down -v

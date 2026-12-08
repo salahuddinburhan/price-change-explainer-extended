@@ -1,0 +1,46 @@
+# secrets
+.env
+*.key
+# node / nuxt
+node_modules/
+.nuxt/
+.output/
+.data/
+.nitro/
+.cache/
+# build artefacts
+build/
+dist/
+*.exe
+installer/staging/
+.scratch/
+# databases and backups
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+/backups/
+/data/
+# SAP price-update files the app writes
+/export/
+# company data is never committed (the fictional sample cut is in sample_data/)
+/exports/
+/company_files/
+legacy-sap-image.tar
+# python / misc
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+# test output
+test-results/
+playwright-report/
+coverage/
+
+# installer build output
+installer/stage/
+installer/Output/
+
+.env.*
+!.env.example
+settings.json

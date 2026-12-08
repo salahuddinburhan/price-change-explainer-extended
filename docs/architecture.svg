@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="980" viewBox="0 0 1400 980" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#15803d"/></marker>
+    <style>
+      .t { font-size: 15px; fill: #0f172a; }
+      .s { font-size: 12.5px; fill: #334155; }
+      .h { font-size: 17px; font-weight: 700; fill: #0f172a; }
+      .big { font-size: 24px; font-weight: 700; fill: #0f172a; }
+      .lbl { font-size: 12.5px; fill: #0f172a; font-weight: 600; }
+      .legacy { fill: #fef3c7; stroke: #b45309; stroke-width: 1.5; }
+      .new { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.5; }
+      .ext { fill: #f1f5f9; stroke: #475569; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .lock { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.5; }
+      .frame { fill: none; stroke: #94a3b8; stroke-width: 1.5; }
+      .ln { stroke: #334155; stroke-width: 1.8; fill: none; marker-end: url(#a); }
+      .gl { stroke: #15803d; stroke-width: 2.2; fill: none; marker-end: url(#g); stroke-dasharray: 7 4; }
+    </style>
+  </defs>
+  <rect width="1400" height="980" fill="#ffffff"/>
+  <text x="30" y="40" class="big">Price Change Explainer (extended): architecture and data flow</text>
+  <text x="30" y="64" class="s">Yellow = legacy (read only) · Blue = new system · Grey dashed = outside service · Red = protection point · Green dashed = how SAP stays in step</text>
+
+  <!-- legacy -->
+  <rect x="30" y="90" width="300" height="200" rx="8" class="legacy"/>
+  <text x="45" y="116" class="h">Legacy (never written to)</text>
+  <text x="45" y="142" class="t">SAP export folder</text>
+  <text x="55" y="162" class="s">SAP_EXPORT_PRICE_CONDITIONS.csv</text>
+  <text x="55" y="178" class="s">SAP_EXPORT_COSTED_BOM.csv, _BOM.csv</text>
+  <text x="55" y="194" class="s">SE16_TCURR / MARA / LFA1.txt</text>
+  <text x="45" y="220" class="t">Company files</text>
+  <text x="55" y="240" class="s">price_lists/*.xlsx (supplier remarks)</text>
+  <text x="55" y="256" class="s">Old Product Bom/*.xlsx (last year)</text>
+  <text x="45" y="280" class="s" font-style="italic">SAP database: no connection at all</text>
+
+  <!-- import -->
+  <rect x="400" y="120" width="250" height="140" rx="8" class="new"/>
+  <text x="415" y="146" class="h">Import job</text>
+  <text x="415" y="168" class="s">server/jobs/import.ts + parsers/</text>
+  <text x="415" y="188" class="s">re-runnable; unknown item or</text>
+  <text x="415" y="204" class="s">supplier is flagged, not dropped</text>
+  <text x="415" y="224" class="s">marks approved prices "in SAP"</text>
+  <text x="415" y="244" class="s">Admin → Import, or npm run import</text>
+  <line x1="330" y1="190" x2="398" y2="190" class="ln"/>
+  <text x="338" y="182" class="lbl">read only</text>
+
+  <!-- db -->
+  <rect x="400" y="330" width="250" height="210" rx="8" class="new"/>
+  <text x="415" y="356" class="h">SQLite database</text>
+  <text x="415" y="376" class="s">server/db/schema.ts, migrations/</text>
+  <text x="415" y="398" class="s">SAP copies: items, vendors, bom,</text>
+  <text x="415" y="414" class="s">  sap_prices, fx_rates, costed BOM</text>
+  <text x="415" y="436" class="s">Own: users, submissions, decisions,</text>
+  <text x="415" y="452" class="s">  sap_exports, outbox, ai_calls</text>
+  <rect x="410" y="466" width="230" height="62" rx="6" class="lock"/>
+  <text x="420" y="486" class="s">audit_log + decisions: append only</text>
+  <text x="420" y="502" class="s">(database triggers); money = exact</text>
+  <text x="420" y="518" class="s">decimal text + currency</text>
+  <line x1="525" y1="260" x2="525" y2="328" class="ln"/>
+
+  <!-- app -->
+  <rect x="720" y="90" width="400" height="450" rx="8" class="new"/>
+  <text x="735" y="116" class="h">Nuxt 4 app (one Node.js process)</text>
+  <rect x="735" y="130" width="370" height="58" rx="6" class="lock"/>
+  <text x="745" y="150" class="s">server/middleware: request ID · rate limit · sign-in + role</text>
+  <text x="745" y="166" class="s">check (utils/permissions.ts) · nuxt-security headers/CSP</text>
+  <text x="745" y="182" class="s">zod on every body · 64 KB request limit</text>
+  <text x="735" y="214" class="t">server/api/  (every route: requireRole)</text>
+  <text x="745" y="234" class="s">supplier/  submissions, history, latest-price</text>
+  <text x="745" y="250" class="s">manager/  queue, decisions, exports (SAP file)</text>
+  <text x="745" y="266" class="s">procurement/  products, compare, explain</text>
+  <text x="745" y="282" class="s">admin/  users, import, audit, outbox, ai-usage</text>
+  <text x="735" y="310" class="t">server/utils/</text>
+  <text x="745" y="330" class="s">workflow.ts  pending → approved/rejected → effective</text>
+  <text x="745" y="346" class="s">costing.ts  re-costing that reproduces SAP</text>
+  <text x="745" y="362" class="s">comparison.ts  old / SAP / re-costed, per item</text>
+  <text x="745" y="378" class="s">audit.ts · accounts.ts (argon2, lockout)</text>
+  <rect x="735" y="392" width="370" height="80" rx="6" class="lock"/>
+  <text x="745" y="412" class="s">utils/ai/: payload.ts (reasons fenced as &lt;reason&gt; data)</text>
+  <text x="745" y="428" class="s">llm.ts (timeout, retries) · explain.ts (cap, per-user limit)</text>
+  <text x="745" y="444" class="s">validate.ts (every quote checked against the data)</text>
+  <text x="745" y="460" class="s">fallback.ts (answer without AI)</text>
+  <text x="735" y="496" class="t">app/pages/  login, supplier, manager,</text>
+  <text x="735" y="514" class="t">procurement, admin, account (Nuxt UI)</text>
+  <line x1="718" y1="430" x2="652" y2="430" class="ln" marker-start="url(#a)"/>
+
+  <!-- AI -->
+  <rect x="1180" y="370" width="190" height="110" rx="8" class="ext"/>
+  <text x="1195" y="396" class="h">AI service</text>
+  <text x="1195" y="418" class="s">OpenAI API</text>
+  <text x="1195" y="434" class="s">gpt-6-luna /</text>
+  <text x="1195" y="450" class="s">gpt-5.6-luna</text>
+  <text x="1195" y="466" class="s">JSON schema answer</text>
+  <line x1="1105" y1="425" x2="1178" y2="425" class="ln" marker-start="url(#a)"/>
+  <text x="1180" y="502" class="lbl">called from the server only;</text>
+  <text x="1180" y="518" class="lbl">the key never reaches a browser</text>
+
+  <!-- browsers -->
+  <rect x="1180" y="90" width="190" height="230" rx="8" class="ext"/>
+  <text x="1195" y="116" class="h">Browsers</text>
+  <text x="1195" y="140" class="t">Supplier</text>
+  <text x="1205" y="158" class="s">own vendor's data only</text>
+  <text x="1195" y="182" class="t">Item manager</text>
+  <text x="1205" y="200" class="s">approve / reject, SAP file</text>
+  <text x="1195" y="224" class="t">Procurement</text>
+  <text x="1205" y="242" class="s">re-costed product + why</text>
+  <text x="1195" y="266" class="t">Administrator</text>
+  <text x="1205" y="284" class="s">users, import, audit</text>
+  <text x="1195" y="306" class="s">sealed httpOnly cookie</text>
+  <line x1="1178" y1="200" x2="1122" y2="200" class="ln" marker-start="url(#a)"/>
+
+  <!-- SAP loop -->
+  <rect x="720" y="580" width="400" height="80" rx="8" class="new"/>
+  <text x="735" y="606" class="h">export/SAP_PRICE_UPDATE_&lt;date&gt;.csv</text>
+  <text x="735" y="628" class="s">approved prices not yet in SAP (manager → Export for SAP)</text>
+  <text x="735" y="646" class="s">the only thing the system "writes" towards SAP</text>
+  <line x1="920" y1="540" x2="920" y2="578" class="ln"/>
+  <rect x="30" y="580" width="300" height="80" rx="8" class="legacy"/>
+  <text x="45" y="606" class="h">SAP (legacy system)</text>
+  <text x="45" y="628" class="s">item manager keys the prices in (e.g. MEK1)</text>
+  <text x="45" y="646" class="s">next SAP export shows the new prices</text>
+  <path d="M718,620 L332,620" class="gl"/>
+  <text x="420" y="610" class="lbl" fill="#15803d">1. item manager keys it in</text>
+  <path d="M120,578 L120,292" class="gl"/>
+  <text x="128" y="440" class="lbl" fill="#15803d">2. next export</text>
+  <text x="128" y="456" class="lbl" fill="#15803d">3. import marks "in SAP"</text>
+
+  <!-- layouts -->
+  <text x="30" y="710" class="h">Two layouts, one code base</text>
+  <rect x="30" y="725" width="650" height="235" rx="8" class="frame"/>
+  <text x="45" y="752" class="h">A. Server: Docker (PR-1) / from source</text>
+  <text x="45" y="778" class="s">docker compose up -d --build → image from Dockerfile (node:22-slim, non-root uid 1000, read-only root)</text>
+  <text x="45" y="800" class="s">settings: .env (env_file) → environment variables, read by server/utils/settings.ts</text>
+  <text x="45" y="822" class="s">volume pce-data:/data → pce.sqlite, export/, backups/</text>
+  <text x="45" y="844" class="s">./exports, ./company_files → /input/... mounted read-only (PCE_EXPORT_DIR, PCE_COMPANY_DIR)</text>
+  <text x="45" y="866" class="s">port 127.0.0.1:3000; other PCs via HTTPS reverse proxy (deploy/Caddyfile) + secure cookie</text>
+  <text x="45" y="888" class="s">health: /api/health (compose healthcheck) · logs: docker compose logs (pino JSON, request ID)</text>
+  <text x="45" y="910" class="s">developers: npm ci · npm run build · npm start (or npm run dev); tests: npm test, npm run test:e2e</text>
+  <text x="45" y="932" class="s">backup: docker compose exec app node scripts/backup.mjs</text>
+
+  <rect x="710" y="725" width="660" height="235" rx="8" class="frame"/>
+  <text x="725" y="752" class="h">B. Installed on one Windows PC (Inno Setup)</text>
+  <text x="725" y="778" class="s">program folder (%LOCALAPPDATA%\Programs\...): node.exe, app\.output, launcher\, sample_data\ (read only)</text>
+  <text x="725" y="800" class="s">shortcut → launcher.mjs: first run (or key rejected) opens setup page on 127.0.0.1 with a one-time token</text>
+  <text x="725" y="822" class="s">setup: Test key · folders or Use sample data · first administrator → writes settings.json only</text>
+  <rect x="720" y="832" width="640" height="44" rx="6" class="lock"/>
+  <text x="730" y="850" class="s">%APPDATA%\PriceChangeExplainerExt\settings.json (readable only by this Windows account): key, secret</text>
+  <text x="730" y="868" class="s">The page only ever sees the key's last 4 characters. Admin password passed once, never saved.</text>
+  <text x="725" y="898" class="s">then starts the app on 127.0.0.1:&lt;free port from 3000&gt; and opens the browser; closing the window stops it</text>
+  <text x="725" y="920" class="s">same folder: pce.sqlite, logs\app-&lt;date&gt;.log, backups\, export\ · no Docker, no database server</text>
+  <text x="725" y="942" class="s">built by .github/workflows/release.yml on windows-latest (installer/stage.mjs + installer/pce.iss)</text>
+</svg>

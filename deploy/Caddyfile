@@ -1,0 +1,13 @@
+# Example HTTPS reverse proxy for other PCs on the company network (see docs/runbook.md "HTTPS").
+# Caddy gets and renews the certificate itself. With HTTPS in front, set NUXT_SESSION_COOKIE_SECURE=true in .env.
+pce.example.internal {
+	encode gzip
+	reverse_proxy 127.0.0.1:3000 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+	# the app sets its own security headers (CSP, X-Frame-Options, nosniff); add HSTS here
+	header Strict-Transport-Security "max-age=31536000"
+	log {
+		output file /var/log/caddy/pce-access.log
+	}
+}

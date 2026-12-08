@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up Price Change Explainer</title>
+<style>
+  :root { --blue: #1d4ed8; --text: #0f172a; --muted: #475569; --err: #b91c1c; --ok: #15803d; --line: #cbd5e1; }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.5 system-ui, "Segoe UI", sans-serif; color: var(--text); background: #f8fafc; margin: 0; }
+  main { max-width: 700px; margin: 2rem auto; background: #fff; padding: 2rem; border: 1px solid var(--line); border-radius: 8px; }
+  h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+  fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 1.5rem 0 0; padding: 1rem 1.25rem; }
+  legend { font-weight: 600; padding: 0 .25rem; }
+  label { display: block; font-weight: 500; margin-top: .75rem; }
+  input[type=text], input[type=email], input[type=password], select { width: 100%; padding: .5rem; border: 1px solid #64748b; border-radius: 4px; font: inherit; }
+  .row { display: flex; gap: .5rem; align-items: center; }
+  .row input { flex: 1; }
+  button { font: inherit; padding: .5rem 1rem; border-radius: 4px; border: 1px solid var(--blue); background: #fff; color: var(--blue); cursor: pointer; white-space: nowrap; }
+  button.primary { background: var(--blue); color: #fff; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  a { color: var(--blue); }
+  :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  .help { color: var(--muted); font-size: .875rem; margin: .25rem 0 0; }
+  .err { color: var(--err); font-size: .875rem; margin: .25rem 0 0; }
+  .ok { color: var(--ok); font-size: .875rem; margin: .25rem 0 0; }
+  .notice { background: #fef2f2; border: 1px solid #fecaca; color: var(--err); padding: .75rem 1rem; border-radius: 6px; }
+  .choice { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: .5rem; }
+  .choice button[aria-pressed=true] { background: var(--blue); color: #fff; }
+  details { margin-top: .75rem; }
+  .hidden { display: none; }
+  #status { margin-top: 1rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Set up Price Change Explainer</h1>
+  <p class="help">This opens before anything else the first time. You can open it again later with
+    <b>Price Change Explainer - Setup</b> in the Start menu. The settings are saved in your Windows profile
+    (%APPDATA%\PriceChangeExplainerExt\settings.json) and only your Windows account can read them.</p>
+  <p id="notice" class="notice hidden" role="alert"></p>
+
+  <form id="f" novalidate>
+    <fieldset>
+      <legend>1. Your AI service key</legend>
+      <p class="help">The key is your own; the AI service charges your account (the README states the cost per explanation).
+        Get a key at <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">platform.openai.com/api-keys</a>.</p>
+      <label for="key">API key</label>
+      <div class="row">
+        <input id="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-help key-result key-err">
+        <button type="button" id="test">Test key</button>
+      </div>
+      <p id="key-help" class="help">The key stays on this PC. The app never sends it to a browser page.</p>
+      <p id="key-result" class="help" role="status" aria-live="polite"></p>
+      <p id="key-err" class="err" role="alert"></p>
+      <details>
+        <summary>Advanced</summary>
+        <label for="model">Model</label>
+        <select id="model">
+          <option value="gpt-6-luna">gpt-6-luna (recommended)</option>
+          <option value="gpt-5.6-luna">gpt-5.6-luna</option>
+        </select>
+        <label for="baseUrl">Service address (leave empty for the standard one)</label>
+        <input id="baseUrl" type="text" placeholder="https://api.openai.com/v1">
+      </details>
+    </fieldset>
+
+    <fieldset>
+      <legend>2. Data</legend>
+      <p class="help">The app only reads these folders and never changes them. It never connects to the SAP database.</p>
+      <div class="choice" role="group" aria-label="Which data">
+        <button type="button" id="useReal" aria-pressed="false">Use our SAP export and company files</button>
+        <button type="button" id="useSample" aria-pressed="false">Use sample data</button>
+      </div>
+      <p id="sample-help" class="help hidden">Sample data: 3 fictional products. Demo accounts are created with the demo password stated in the README. For trying the app only.</p>
+      <div id="folders">
+        <label for="exportDir">Folder with the SAP export files (SAP_EXPORT_*.csv, SE16_*.txt)</label>
+        <div class="row"><input id="exportDir" type="text" aria-describedby="exportDir-found exportDir-err"><button type="button" data-pick="exportDir">Choose...</button></div>
+        <p id="exportDir-found" class="help" aria-live="polite"></p>
+        <p id="exportDir-err" class="err" role="alert"></p>
+        <label for="companyDir">Folder with the company's Excel files (contains "price_lists" and "Old Product Bom")</label>
+        <div class="row"><input id="companyDir" type="text" aria-describedby="companyDir-found companyDir-err"><button type="button" data-pick="companyDir">Choose...</button></div>
+        <p id="companyDir-found" class="help" aria-live="polite"></p>
+        <p id="companyDir-err" class="err" role="alert"></p>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>3. First administrator</legend>
+      <p class="help" id="admin-help">This person signs in first and creates the other accounts. There is no default password.</p>
+      <label for="adminName">Name</label>
+      <input id="adminName" type="text" autocomplete="name" aria-describedby="adminName-err">
+      <p id="adminName-err" class="err" role="alert"></p>
+      <label for="adminEmail">Work email</label>
+      <input id="adminEmail" type="email" autocomplete="email" aria-describedby="adminEmail-err">
+      <p id="adminEmail-err" class="err" role="alert"></p>
+      <label for="adminPassword">Password (at least 12 characters)</label>
+      <input id="adminPassword" type="password" autocomplete="new-password" aria-describedby="adminPassword-err">
+      <p id="adminPassword-err" class="err" role="alert"></p>
+      <label for="adminPassword2">Password again</label>
+      <input id="adminPassword2" type="password" autocomplete="new-password" aria-describedby="adminPassword2-err">
+      <p id="adminPassword2-err" class="err" role="alert"></p>
+    </fieldset>
+
+    <p id="status" role="status" aria-live="polite"></p>
+    <button type="submit" class="primary" id="save" disabled aria-describedby="save-help">Save and start</button>
+    <p id="save-help" class="help">Available after the key test passes.</p>
+  </form>
+</main>
+<script>
+  const CFG = __CONFIG__
+  const $ = id => document.getElementById(id)
+  const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Setup-Token': CFG.token }, body: JSON.stringify(body) })
+  let keyOk = false, sample = CFG.sample
+  const keyBody = () => ({ key: $('key').value.trim(), keepKey: !!CFG.savedKey && !$('key').value.trim(), model: $('model').value, baseUrl: $('baseUrl').value.trim() })
+  const setKeyOk = (v) => { keyOk = v; $('save').disabled = !v; $('save-help').textContent = v ? '' : 'Available after the key test passes.' }
+
+  if (CFG.notice) { $('notice').textContent = CFG.notice; $('notice').classList.remove('hidden') }
+  if (CFG.savedKey) $('key').placeholder = `A key ending in ${CFG.savedKey} is saved. Leave empty to keep it, then press Test key.`
+  if (CFG.resetup) $('admin-help').textContent = 'The administrator already exists. Leave these empty to keep it.'
+  $('model').value = CFG.model; $('baseUrl').value = CFG.baseUrl
+  $('exportDir').value = CFG.exportDir; $('companyDir').value = CFG.companyDir
+
+  const showData = () => {
+    $('useSample').setAttribute('aria-pressed', String(sample)); $('useReal').setAttribute('aria-pressed', String(!sample))
+    $('folders').classList.toggle('hidden', sample); $('sample-help').classList.toggle('hidden', !sample)
+  }
+  $('useSample').addEventListener('click', () => { sample = true; showData() })
+  $('useReal').addEventListener('click', () => { sample = false; showData() })
+  showData()
+
+  // any change to the key, model or address needs a new test
+  for (const id of ['key', 'model', 'baseUrl']) $(id).addEventListener('input', () => { setKeyOk(false); $('key-result').textContent = '' })
+
+  async function checkFolder(id) {
+    const dir = $(id).value.trim(); $(id + '-found').textContent = ''; $(id + '-err').textContent = ''
+    if (!dir) return
+    const r = await (await post('/check-folder', { kind: id === 'exportDir' ? 'export' : 'company', dir })).json()
+    $(id + (r.ok ? '-found' : '-err')).textContent = r.message
+    $(id + '-found').className = r.ok ? 'ok' : 'help'
+  }
+  for (const id of ['exportDir', 'companyDir']) { $(id).addEventListener('change', () => checkFolder(id)); if ($(id).value) checkFolder(id) }
+  document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', async () => {
+    b.disabled = true
+    try { const r = await (await post('/pick-folder', {})).json(); if (r.path) { $(b.dataset.pick).value = r.path; checkFolder(b.dataset.pick) } }
+    finally { b.disabled = false }
+  }))
+
+  $('test').addEventListener('click', async () => {
+    const out = $('key-result'); out.className = 'help'; out.textContent = 'Testing the key (one small request)...'
+    $('key-err').textContent = ''; $('test').disabled = true
+    try {
+      const r = await (await post('/test-key', keyBody())).json()
+      out.textContent = r.message; out.className = r.ok ? 'ok' : 'err'; setKeyOk(r.ok)
+    }
+    catch { out.textContent = 'The test did not run. Try again.'; out.className = 'err'; setKeyOk(false) }
+    finally { $('test').disabled = false }
+  })
+
+  $('f').addEventListener('submit', async (e) => {
+    e.preventDefault()
+    if (!keyOk) return
+    document.querySelectorAll('.err').forEach(p => { p.textContent = '' })
+    $('status').textContent = 'Saving...'
+    $('save').disabled = true
+    const body = { ...keyBody(), useSample: sample, exportDir: $('exportDir').value.trim(), companyDir: $('companyDir').value.trim(),
+      adminName: $('adminName').value, adminEmail: $('adminEmail').value, adminPassword: $('adminPassword').value, adminPassword2: $('adminPassword2').value }
+    try {
+      const res = await post('/save', body)
+      const r = await res.json()
+      if (!res.ok) {
+        const errs = r.errors || {}
+        for (const [k, v] of Object.entries(errs)) { const p = $(k + '-err'); if (p) p.textContent = v }
+        if (errs.key) setKeyOk(false)
+        $('status').textContent = 'Please correct the fields marked in red.'
+        const first = Object.keys(errs)[0]; if (first && $(first)) $(first).focus()
+        $('save').disabled = !keyOk
+        return
+      }
+      $('status').textContent = 'Saved. Starting the app (the first start imports the data and takes a few seconds)...'
+      for (let i = 0; i < 120; i++) {
+        await new Promise(r => setTimeout(r, 1000))
+        try { await fetch(r.url + '/api/health', { mode: 'no-cors' }); location.href = r.url + '/login'; return } catch {}
+      }
+      $('status').textContent = 'The app is taking long to start. See the black window for details.'
+    }
+    catch { $('status').textContent = 'Could not save. See the black window for details.'; $('save').disabled = !keyOk }
+  })
+</script>
+</body>
+</html>

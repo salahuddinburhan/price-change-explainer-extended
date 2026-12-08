@@ -1,0 +1,31 @@
+# Price Change Explainer (Scenario 2). Start: docker compose up -d --build   Then open http://localhost:3000
+# Settings come from .env (copy .env.example). The SAP export folder and company files are mounted read-only.
+name: price-change-explainer
+
+services:
+  app:
+    build: .
+    image: price-change-explainer-extended:latest
+    env_file: ${PCE_ENV_FILE:-.env}
+    environment:
+      # paths inside the container (the mounts below); keep these
+      NUXT_DB_PATH: /data/pce.sqlite
+      NUXT_APP_DATA_DIR: /data
+      NUXT_SAP_EXPORT_DIR: /data/export
+      NUXT_EXPORT_DIR: /input/exports
+      NUXT_COMPANY_DIR: /input/company_files
+    ports:
+      - "127.0.0.1:${PCE_PORT:-3000}:3000"   # local only; put the reverse proxy (deploy/Caddyfile) in front for other PCs
+    volumes:
+      - pce-data:/data                                           # database, settings, SAP_PRICE_UPDATE files
+      - ${PCE_EXPORT_DIR:-./sample_data/exports}:/input/exports:ro
+      - ${PCE_COMPANY_DIR:-./sample_data/company_files}:/input/company_files:ro
+    restart: unless-stopped
+    stop_grace_period: 20s
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+volumes:
+  pce-data:
