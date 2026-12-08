@@ -3,7 +3,7 @@
 
 /* WCAG 2.1 AA: darker primary so white button text and links reach 4.5:1 contrast */
 :root {
-  --ui-primary: var(--ui-color-primary-700);
+  --ui-primary: var(--ui-color-primary-800);
   --ui-success: var(--ui-color-success-700);
   --ui-warning: var(--ui-color-warning-700);
   --ui-error: var(--ui-color-error-700);

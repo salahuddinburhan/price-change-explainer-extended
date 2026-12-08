@@ -30,12 +30,19 @@ jobs:
           $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { (Get-Content package.json | ConvertFrom-Json).version + '-dev' }
           "version=$v" >> $env:GITHUB_OUTPUT
 
+      # Ensure Visual Studio C++ build tools are on PATH if a native addon (e.g. better-sqlite3) rebuilds
+      - uses: ilammy/msvc-dev-cmd@v1
+
       # npm ci on Windows installs the Windows builds of better-sqlite3 and @node-rs/argon2
       - name: Install, test and build
         run: |
+          $ErrorActionPreference = 'Stop'
           npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Stage the files (bundles node.exe, checks for secrets)
         run: node installer/stage.mjs
