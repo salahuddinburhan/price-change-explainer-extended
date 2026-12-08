@@ -49,4 +49,13 @@ export function schemaVersion(sqlite: Database.Database): string {
   return row?.name ?? 'none'
 }
 
-export const MIGRATIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'migrations')
+function resolveMigrationsDir(): string {
+  try {
+    return join(dirname(fileURLToPath(import.meta.url)), 'migrations')
+  }
+  catch {
+    return join(process.cwd(), 'server/db/migrations')
+  }
+}
+
+export const MIGRATIONS_DIR = resolveMigrationsDir()
