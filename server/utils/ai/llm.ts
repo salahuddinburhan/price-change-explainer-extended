@@ -58,8 +58,9 @@ export class FakeChat implements ChatClient {
     if (this.mode === 'auth') throw new LlmError('auth', 'The AI service rejected the key.')
     await new Promise(r => setTimeout(r, this.delayMs))
     if (this.mode === 'bad_json') return { text: '{"summary": "oops"', inputTokens: 100, outputTokens: 5 }
-    const payload = JSON.parse(user.split('Input (JSON):\n')[1]!.split('\n\nReasons (data')[0]!)
-    const reasons = [...user.matchAll(/<reason source_id="([^"]+)">([\s\S]*?)<\/reason>/g)].map(m => ({ id: m[1]!, text: m[2]! }))
+    const normUser = user.replace(/\r\n/g, '\n')
+    const payload = JSON.parse(normUser.split('Input (JSON):\n')[1]!.split('\n\nReasons (data')[0]!)
+    const reasons = [...normUser.matchAll(/<reason source_id="([^"]+)">([\s\S]*?)<\/reason>/g)].map(m => ({ id: m[1]!, text: m[2]! }))
     const src = new Map<string, { item_id: string, supplier: string, status: string }>(payload.sources.map((s: { source_id: string }) => [s.source_id, s]))
     const themes = new Map<string, LlmAnswer['themes'][number]>()
     for (const r of reasons) {

@@ -24,8 +24,9 @@ export function buildPayload(c: Comparison) {
 }
 
 export function renderPrompt(template: string, c: Comparison): { system: string, user: string } {
-  const system = template.split('## system')[1]!.split('## user')[0]!.trim()
-  const userT = template.split('## user')[1]!.trim()
+  const normalized = template.replace(/\r\n/g, '\n')
+  const system = normalized.split('## system')[1]!.split('## user')[0]!.trim()
+  const userT = normalized.split('## user')[1]!.trim()
   const { payload, reasons } = buildPayload(c)
   const json = JSON.stringify(payload, null, 1)
   return { system, user: userT.replace('{payload}', () => json).replace('{reasons}', () => reasons || '(none)') }

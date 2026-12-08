@@ -7,7 +7,7 @@ import { ROLES, type Role } from '../../shared/utils/schemas'
 import { ROOT } from './helpers'
 
 const API = join(ROOT, 'server/api')
-const files = (d: string): string[] => readdirSync(d).flatMap(f => statSync(join(d, f)).isDirectory() ? files(join(d, f)) : [relative(API, join(d, f))])
+const files = (d: string): string[] => readdirSync(d).flatMap(f => statSync(join(d, f)).isDirectory() ? files(join(d, f)) : [relative(API, join(d, f)).replace(/\\/g, '/')])
 const concrete = (path: string) => path.replace(/:[a-z]+/g, '7')
 
 describe('permission table', () => {
